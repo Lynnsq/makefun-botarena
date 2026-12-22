@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — 密封竞价配送对决</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">⚔</span>
+    <div>
+      <h1>BotArena</h1>
+      <p class="tagline">密封竞价配送单 · 确定性可回放对决</p>
+    </div>
+  </div>
+  <nav id="tabs">
+    <button data-screen="arena" class="active">实时对决</button>
+    <button data-screen="replay">回放</button>
+    <button data-screen="leaderboard">排行榜</button>
+    <button data-screen="versions">版本对比</button>
+    <button data-screen="developer">开发者</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ Arena ============ -->
+  <section id="screen-arena" class="screen active">
+    <div class="panel controls">
+      <label>Bot A
+        <select id="arena-a"></select>
+      </label>
+      <label>Bot B
+        <select id="arena-b"></select>
+      </label>
+      <label>种子
+        <input id="arena-seed" type="number" value="42" min="0" step="1">
+      </label>
+      <button id="arena-start" class="primary">开始对决</button>
+      <span class="hash-line" id="arena-hash">—</span>
+    </div>
+    <div class="panel playback">
+      <button id="arena-play" class="primary" disabled>▶ 播放</button>
+      <button id="arena-back" disabled>⏮ 后退</button>
+      <button id="arena-fwd" disabled>⏭ 前进</button>
+      <input id="arena-slider" type="range" min="0" max="60" value="0" disabled>
+      <span id="arena-progress" class="muted">0 / 60</span>
+    </div>
+    <div id="arena-board" class="arena-board">
+      <div class="panel duelists">
+        <div class="duelist" id="arena-side-a"></div>
+        <div class="duel-score" id="arena-score"></div>
+        <div class="duelist" id="arena-side-b"></div>
+      </div>
+      <div class="panel" id="arena-current"></div>
+      <div class="panel">
+        <h2>订单流 <span class="muted">（每行 = 一单，R1 座位 A-B，R2 交换座位）</span></h2>
+        <div id="arena-stream" class="order-stream"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Replay ============ -->
+  <section id="screen-replay" class="screen">
+    <div class="panel controls">
+      <label>种子
+        <input id="replay-seed" type="number" value="42" min="0" step="1">
+      </label>
+      <label>Bot A
+        <select id="replay-a"></select>
+      </label>
+      <label>Bot B
+        <select id="replay-b"></select>
+      </label>
+      <button id="replay-load" class="primary">生成回放</button>
+      <label class="file-btn">导入日志 JSON
+        <input id="replay-import" type="file" accept="application/json">
+      </label>
+      <span class="hash-line" id="replay-hash">—</span>
+    </div>
+    <div class="panel playback">
+      <button id="replay-play" class="primary" disabled>▶ 播放</button>
+      <button id="replay-back" disabled>⏮ 后退</button>
+      <button id="replay-fwd" disabled>⏭ 前进</button>
+      <input id="replay-slider" type="range" min="0" max="60" value="0" disabled>
+      <span id="replay-progress" class="muted">0 / 60</span>
+    </div>
+    <div class="panel" id="replay-summary"></div>
+    <div class="panel">
+      <h2>逐步回放 — 每单赢/输原因</h2>
+      <ol id="replay-steps" class="replay-steps"></ol>
+    </div>
+  </section>
+
+  <!-- ============ Leaderboard ============ -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="panel">
+      <h2>循环赛排行榜 <span class="muted" id="lb-meta"></span></h2>
+      <p class="muted">所有内置 bot 两两对决 × 两种座位顺序 × 固定种子组。联赛积分：胜 3 · 平 1 · 负 0。</p>
+      <div id="lb-table"></div>
+    </div>
+    <div class="panel">
+      <h2>交锋矩阵 <span class="muted">（行 vs 列：胜-平-负）</span></h2>
+      <div id="lb-matrix"></div>
+    </div>
+  </section>
+
+  <!-- ============ Versions ============ -->
+  <section id="screen-versions" class="screen">
+    <div class="panel controls">
+      <label>版本 X
+        <select id="ver-x"></select>
+      </label>
+      <label>版本 Y
+        <select id="ver-y"></select>
+      </label>
+      <span class="muted">相同三个对手 · 相同种子 1–3 · 两种座位</span>
+      <button id="ver-run" class="primary">运行对比</button>
+    </div>
+    <div class="panel controls">
+      <label>对手 1 <select id="ver-o1"></select></label>
+      <label>对手 2 <select id="ver-o2"></select></label>
+      <label>对手 3 <select id="ver-o3"></select></label>
+    </div>
+    <div class="panel"><h2>对比结果</h2><div id="ver-results"></div></div>
+    <div class="panel"><h2>结果发生变化的订单</h2><div id="ver-diff"></div></div>
+  </section>
+
+  <!-- ============ Developer ============ -->
+  <section id="screen-developer" class="screen">
+    <div class="panel">
+      <h2>Bot 接口</h2>
+      <p>一个 bot 是一个 JavaScript 对象，含 <code>decide(state)</code> 函数。引擎每单调用一次，传入<b>密封竞价可见状态</b>，返回一个整数出价或 <code>'pass'</code>。</p>
+      <pre class="doc">bot = {
+  id: 'mybot',            // 唯一 id
+  name: 'MyBot',          // 显示名
+  version: '1.0',         // 版本号（版本对比用）
+  description: '…',       // 一句话策略描述
+  decide(state) {         // 返回整数出价 或 'pass'
+    // state 字段（每单）：
+    //   seed, runIndex(0/1), orderIndex(0..29), seat(0/1)
+    //   size(1..5)           本单所需容量
+    //   priceCap(8..28)      价格上限
+    //   capacity             自己剩余容量（对手容量不可见）
+    //   costPerUnit=3, cost=3*size, minBid=cost+1
+    //   startCapacity=24, ordersInRun=30
+    //   myScore, opponentScore            当前总分
+    //   history[]  已结束订单（含自己出价/是否得单/利润/对手已公开出价）
+    //   rand()     按 seed+bot+订单 预置的确定性随机数 ∈ [0,1)
+    if (state.capacity &lt; state.size) return 'pass';
+    if (state.minBid &gt; state.priceCap) return 'pass';
+    return state.minBid;              // 最低有效价
+  }
+};</pre>
+      <p>出价有效条件：<b>整数</b>、<b>&gt; 3 × 订单大小</b>、<b>≤ 价格上限</b>、<b>剩余容量足够</b>。最低有效出价得单，同价由座位优先权决定（座位 0）。赢家消耗容量并赚取出价 − 成本。30 单打两遍，第二遍交换座位。</p>
+      <p>在 <code>game/js/bots.js</code> 中把 bot 加进 <code>REGISTRY</code> 数组即可进入所有界面与排行榜。相同种子 + 相同两个 bot ⇒ 字节级相同的对决日志（回放页显示日志哈希）。</p>
+    </div>
+    <div class="panel">
+      <h2>试用自定义 bot</h2>
+      <p class="muted">写 decide 函数体（可用 state），与内置 bot 试跑一场。</p>
+      <textarea id="dev-code" rows="8" spellcheck="false">if (state.capacity &lt; state.size) return 'pass';
+if (state.minBid &gt; state.priceCap) return 'pass';
+if ((state.priceCap - state.cost) / state.size &lt; 3) return 'pass';
+return state.minBid + (state.seat === 1 ? 1 : 0);</textarea>
+      <div class="controls">
+        <label>对手 <select id="dev-opp"></select></label>
+        <label>种子 <input id="dev-seed" type="number" value="42"></label>
+        <button id="dev-run" class="primary">试跑</button>
+        <span class="hash-line" id="dev-hash"></span>
+      </div>
+      <div id="dev-result"></div>
+    </div>
+    <div class="panel">
+      <h2>对决日志导出 / 导入</h2>
+      <p class="muted">导出生成的最后一场完整对决日志（JSON，含种子、双方、60 单逐单明细与哈希）；导入后在回放页逐步查看。</p>
+      <div class="controls">
+        <button id="dev-export" disabled>导出当前日志 JSON</button>
+        <label class="file-btn">导入日志 JSON
+          <input id="dev-import" type="file" accept="application/json">
+        </label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot muted">
+  BotArena · 纯静态，无任何网络请求 · 相同种子 + 相同 bot ⇒ 相同日志哈希
+</footer>
+
+<script src="js/engine.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "BotArena",
+  "tagline": "密封竞价配送单 · 确定性可回放对决",
+  "entry": "game/index.html",
+  "description": "A fully playable, fully static browser app where autonomous bidding bots compete in replayable sealed-bid delivery duels. 30 orders per duel, 1-5 capacity units each, price caps 8-28, 24 starting capacity, cost 3/unit, lowest valid bid wins (seat priority on ties), the order sequence runs twice with swapped seats. Same seed + same two bots always produce a byte-identical duel log, shown with a short hash in the Arena and Replay screens.",
+  "stack": ["HTML", "CSS", "vanilla JavaScript"],
+  "network": "none — runs from file:// in desktop Chrome, zero requests",
+  "bots": [
+    { "id": "sprint", "versions": ["1.0", "1.1"], "strategy": "low-ball volume bidding" },
+    { "id": "marge", "versions": ["1.0"], "strategy": "margin-targeted profit bidding" },
+    { "id": "taktik", "versions": ["1.0", "1.1"], "strategy": "capacity/order adaptive with seat shading" },
+    { "id": "zufall", "versions": ["1.0"], "strategy": "seeded pseudo-random" }
+  ],
+  "screens": ["arena", "replay", "leaderboard", "versions", "developer"],
+  "screenshots": [
+    "screenshots/1-arena-live.png",
+    "screenshots/2-replay-step.png",
+    "screenshots/3-leaderboard.png",
+    "screenshots/4-version-compare.png"
+  ],
+  "determinism": {
+    "claim": "same seed + same two bots => identical duel log JSON and identical 12-hex log hash",
+    "hash": "FNV-1a 64 over the canonical log JSON",
+    "verified": "tests/engine.test.mjs (node tests/engine.test.mjs)"
+  },
+  "license": "MIT"
+}
